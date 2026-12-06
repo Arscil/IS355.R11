@@ -1,0 +1,126 @@
+{
+  "network": "sepolia",
+  "ranAt": "2026-11-15T09:47:38.368Z",
+  "results": [
+    {
+      "scenario": "A",
+      "step": "Importer openLC",
+      "txHash": "0xd5914b1d1e8105bcde943105d1e8dfe59febf6b65cc21f6b7e9a59485dc16f02",
+      "gasUsed": "1906151"
+    },
+    {
+      "scenario": "A",
+      "step": "IssuingBank approveLC #1 (escrow)",
+      "txHash": "0xe1cf10f2d405ccd4f0b009b877e8c68cb95c26f139a71d758287c0e46079b20a",
+      "gasUsed": "277092"
+    },
+    {
+      "scenario": "A",
+      "step": "Exporter submitDocuments #1",
+      "txHash": "0xbeb0aecffb727d11ecfdf720887a6fd480e3cb7c69389d7a591bf9a70326831e",
+      "gasUsed": "1610574"
+    },
+    {
+      "scenario": "A",
+      "step": "AdvisingBank executePayment #1",
+      "txHash": "0x50c3ae4e697de10234e54188f9d4888bea48377933c06dd3c58a5010a11bc27a",
+      "gasUsed": "309457"
+    },
+    {
+      "scenario": "A",
+      "step": "Importer closeLC #1",
+      "txHash": "0x2b0d7d8295f75bbc9710be4ff49cd7ffcae6e23add3fe6b4150e635c71e14dea",
+      "gasUsed": "33711"
+    },
+    {
+      "scenario": "RBAC",
+      "step": "Exporter tự mở L/C",
+      "reverted": true,
+      "reason": "execution reverted"
+    },
+    {
+      "scenario": "RBAC",
+      "step": "Importer đóng L/C đã đóng",
+      "reverted": true,
+      "reason": "execution reverted: Invalid LC state for this action"
+    },
+    {
+      "scenario": "RBAC",
+      "step": "Admin tự mint eBL giả",
+      "reverted": true,
+      "reason": "execution reverted"
+    },
+    {
+      "scenario": "B",
+      "step": "Importer openLC",
+      "txHash": "0xb9a786499e5f4254202b66df463e28d55af727eacaaf7a28711452f4f1810a49",
+      "gasUsed": "1416551"
+    },
+    {
+      "scenario": "B",
+      "step": "IssuingBank approveLC #2",
+      "txHash": "0x6b13fda6a591846018e53a44589bba9169b5abbdf4a2e83166e607c910829da3",
+      "gasUsed": "277092"
+    },
+    {
+      "scenario": "B",
+      "step": "Exporter submitDocuments #2 (B/L sai)",
+      "txHash": "0x5fac4453598618580843a77301a42d52949d47feff3633cc24ef44839968f569",
+      "gasUsed": "1623146"
+    },
+    {
+      "scenario": "RBAC",
+      "step": "AdvisingBank trả tiền khi hash file tải về không khớp",
+      "reverted": true,
+      "reason": "execution reverted: B/L hash mismatch"
+    },
+    {
+      "scenario": "B",
+      "step": "AdvisingBank reportDiscrepancy #2",
+      "txHash": "0x0206f22d507d4ebbbb638e0b6373866ab83c5362ffa9325e1c2c699a62ed8260",
+      "gasUsed": "511242"
+    },
+    {
+      "scenario": "B",
+      "step": "Exporter submitDocuments #2 (đã sửa)",
+      "txHash": "0x75e17aef9341e409c8631c7aa6c22c3296918342444ffa609155d71119a119a4",
+      "gasUsed": "1623146"
+    },
+    {
+      "scenario": "B",
+      "step": "AdvisingBank executePayment #2",
+      "txHash": "0xb8656be3b7230b586d004c8ac8d3ed9dc6c111e70bdfd58a4cf574b791f80b16",
+      "gasUsed": "117480"
+    },
+    {
+      "scenario": "C",
+      "step": "Importer openLC",
+      "txHash": "0x6d3708f983b21fc28e4441be698142c87a4e6cb4c7df463f3355d2e596bc9d42",
+      "gasUsed": "1416551"
+    },
+    {
+      "scenario": "C",
+      "step": "IssuingBank rejectLC #3",
+      "txHash": "0x2825914b0db7b34767ef3956da7ffd6af57dcd70b503bcdde96e3d04f5ecca6a",
+      "gasUsed": "246699"
+    },
+    {
+      "scenario": "D",
+      "step": "Importer openLC (hạn 180s)",
+      "txHash": "0x0407f53a80edea07be03440fe4d6dde8d9d1b382346493ce0df526f59663e2d8",
+      "gasUsed": "1416551"
+    },
+    {
+      "scenario": "D",
+      "step": "IssuingBank approveLC #4",
+      "txHash": "0xbab379dd02b5ccab49a4cf23df9cf3a13ba1bb7a02095e7ec0db05aa8999b102",
+      "gasUsed": "277092"
+    },
+    {
+      "scenario": "D",
+      "step": "Importer cancelLC #4",
+      "txHash": "0x162e44eccb7cca6e31b3cdbb7b95e537af5fc340ce7ed22318cc01070695be57",
+      "gasUsed": "67354"
+    }
+  ]
+}
