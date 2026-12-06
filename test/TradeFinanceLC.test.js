@@ -256,4 +256,163 @@ describe("Trade Finance L/C System - Complete Lifecycle & Security Tests", funct
       );
     });
   });
+
+  // ======================================================================
+  describe("4. Document Examination & Discrepancy Workflow", function () {
+    it("should refuse payment when a re-computed hash does not match the presented hash", async function () {
+      const { id } = await openIssueAndShip();
+      const tampered = ethers.sha256(ethers.toUtf8Bytes("TAMPERED_FILE"));
+
+      await expect(
+        tradeFinanceLC.connect(advisingBank).executePayment(id, [tampered, sampleDocHashes[1], sampleDocHashes[2]])
+      ).to.be.revertedWith("B/L hash mismatch");
+      await expect(
+        tradeFinanceLC.connect(advisingBank).executePayment(id, [sampleDocHashes[0], tampered, sampleDocHashes[2]])
+      ).to.be.revertedWith("Invoice hash mismatch");
+      await expect(
+        tradeFinanceLC.connect(advisingBank).executePayment(id, [sampleDocHashes[0], sampleDocHashes[1], tampered])
+      ).to.be.revertedWith("C/O hash mismatch");
+    });
+
+    it("should reject a presentation whose invoice amount differs from the L/C amount", async function () {
+      const { id } = await openAndIssue();
+      await expect(
+        tradeFinanceLC
+          .connect(exporter)
+          .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT - 1n, blTokenURI)
+      ).to.be.revertedWith("Invoice amount does not match LC amount");
+    });
+
+    it("should let Advising Bank report discrepancies, burn the eBL and allow re-presentation", async function () {
+      const { id } = await openIssueAndShip();
+      const note = "Port of loading on B/L differs from L/C terms";
+
+      await expect(tradeFinanceLC.connect(advisingBank).reportDiscrepancy(id, note))
+        .to.emit(tradeFinanceLC, "LCDiscrepancyReported")
+        .withArgs(id, advisingBank.address, note, 1);
+
+      let lc = await tradeFinanceLC.getLC(id);
+      expect(lc.state).to.equal(State.Issued);
+      expect(lc.discrepancyCount).to.equal(1);
+      expect(lc.discrepancyNote).to.equal(note);
+      expect(lc.blNftId).to.equal(0);
+      expect(lc.docCIDs[0]).to.equal("");
+      await expect(blNFT.ownerOf(1)).to.be.revertedWithCustomError(blNFT, "ERC721NonexistentToken");
+      expect(await stableToken.balanceOf(lcAddress)).to.equal(LC_AMOUNT); // funds stay in escrow
+
+      // Exporter re-presents corrected documents -> new eBL #2
+      await tradeFinanceLC
+        .connect(exporter)
+        .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI);
+      lc = await tradeFinanceLC.getLC(id);
+      expect(lc.state).to.equal(State.Shipped);
+      expect(lc.blNftId).to.equal(2);
+
+      await tradeFinanceLC.connect(advisingBank).executePayment(id, sampleDocHashes);
+      expect(await blNFT.ownerOf(2)).to.equal(importer.address);
+      expect(await stableToken.balanceOf(exporter.address)).to.equal(LC_AMOUNT);
+    });
+
+    it("should validate discrepancy reports (note, assigned bank, examination period)", async function () {
+      const { id } = await openIssueAndShip();
+
+      await expect(tradeFinanceLC.connect(advisingBank).reportDiscrepancy(id, "")).to.be.revertedWith(
+        "Discrepancy note required"
+      );
+
+      await tradeFinanceLC.grantRole(ADVISING_BANK_ROLE, unauthorizedUser.address);
+      await expect(tradeFinanceLC.connect(unauthorizedUser).reportDiscrepancy(id, "x")).to.be.revertedWith(
+        "Caller is not assigned Advising Bank for this LC"
+      );
+      await expect(tradeFinanceLC.connect(unauthorizedUser).executePayment(id, sampleDocHashes)).to.be.revertedWith(
+        "Caller is not assigned Advising Bank for this LC"
+      );
+
+      await time.increase(5 * DAY + 1);
+      await expect(tradeFinanceLC.connect(advisingBank).reportDiscrepancy(id, "late")).to.be.revertedWith(
+        "Examination period has ended"
+      );
+    });
+
+    it("should let the Exporter claim payment if the bank does not act within the examination period", async function () {
+      const { id } = await openIssueAndShip();
+
+      await expect(tradeFinanceLC.connect(exporter).claimPaymentAfterExamination(id)).to.be.revertedWith(
+        "Examination period not ended"
+      );
+
+      await time.increase(5 * DAY + 1);
+
+      await expect(tradeFinanceLC.connect(exporter).claimPaymentAfterExamination(id))
+        .to.emit(tradeFinanceLC, "LCPaymentExecuted")
+        .withArgs(id, exporter.address, exporter.address, LC_AMOUNT, 1, importer.address);
+
+      expect(await stableToken.balanceOf(exporter.address)).to.equal(LC_AMOUNT);
+      expect(await blNFT.ownerOf(1)).to.equal(importer.address);
+      expect((await tradeFinanceLC.getLC(id)).state).to.equal(State.Paid);
+    });
+
+    it("should only let the assigned Exporter claim after examination", async function () {
+      const { id } = await openIssueAndShip();
+      await time.increase(5 * DAY + 1);
+      await tradeFinanceLC.grantRole(EXPORTER_ROLE, unauthorizedUser.address);
+      await expect(tradeFinanceLC.connect(unauthorizedUser).claimPaymentAfterExamination(id)).to.be.revertedWith(
+        "Caller is not assigned Exporter for this LC"
+      );
+    });
+  });
+
+  // ======================================================================
+  describe("5. Expiration & Cancellation Workflow", function () {
+    let id, deadline;
+
+    beforeEach(async function () {
+      ({ id, deadline } = await openAndIssue(3 * DAY));
+    });
+
+    it("should revert if Importer tries to cancel before deadline", async function () {
+      await expect(tradeFinanceLC.connect(importer).cancelLC(id)).to.be.revertedWith(
+        "LC deadline has not expired yet"
+      );
+    });
+
+    it("should revert if Exporter tries to submit documents after deadline", async function () {
+      await time.increaseTo(deadline + 10);
+      await expect(
+        tradeFinanceLC.connect(exporter).submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI)
+      ).to.be.revertedWith("LC deadline has expired");
+    });
+
+    it("should allow Importer to cancel after deadline and receive full token refund", async function () {
+      await time.increaseTo(deadline + 3600);
+      const before = await stableToken.balanceOf(importer.address);
+
+      await expect(tradeFinanceLC.connect(importer).cancelLC(id))
+        .to.emit(tradeFinanceLC, "LCCancelled")
+        .withArgs(id, importer.address, LC_AMOUNT);
+
+      expect(await stableToken.balanceOf(importer.address)).to.equal(before + LC_AMOUNT);
+      expect(await stableToken.balanceOf(lcAddress)).to.equal(0);
+      expect((await tradeFinanceLC.getLC(id)).state).to.equal(State.Cancelled);
+    });
+
+    it("should only let the Importer of this L/C cancel it", async function () {
+      await tradeFinanceLC.grantRole(IMPORTER_ROLE, unauthorizedUser.address);
+      await time.increaseTo(deadline + 1);
+      await expect(tradeFinanceLC.connect(unauthorizedUser).cancelLC(id)).to.be.revertedWith(
+        "Caller is not the Importer of this LC"
+      );
+    });
+
+    it("should allow cancellation after a discrepancy if the deadline then passes", async function () {
+      await tradeFinanceLC
+        .connect(exporter)
+        .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI);
+      await tradeFinanceLC.connect(advisingBank).reportDiscrepancy(id, "Invoice description mismatch");
+      await time.increaseTo(deadline + 1);
+      await tradeFinanceLC.connect(importer).cancelLC(id);
+      expect((await tradeFinanceLC.getLC(id)).state).to.equal(State.Cancelled);
+      expect(await stableToken.balanceOf(importer.address)).to.equal(INITIAL_IMPORTER_BALANCE);
+    });
+  });
 });
