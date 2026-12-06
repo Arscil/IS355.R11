@@ -415,4 +415,164 @@ describe("Trade Finance L/C System - Complete Lifecycle & Security Tests", funct
       expect(await stableToken.balanceOf(importer.address)).to.equal(INITIAL_IMPORTER_BALANCE);
     });
   });
+
+  // ======================================================================
+  describe("6. Role-Based Access Control (RBAC) & Input Constraints", function () {
+    let deadline;
+
+    beforeEach(async function () {
+      deadline = (await time.latest()) + 7 * DAY;
+    });
+
+    it("should prevent unauthorized accounts from opening L/C", async function () {
+      await expect(
+        tradeFinanceLC
+          .connect(unauthorizedUser)
+          .openLC(issuingBank.address, exporter.address, advisingBank.address, LC_AMOUNT, deadline, encryptedTerms)
+      ).to.be.revertedWithCustomError(tradeFinanceLC, "AccessControlUnauthorizedAccount");
+    });
+
+    it("should validate amount, deadline, terms and party addresses when opening L/C", async function () {
+      const open = (ib, ex, ab, amount, dl, terms) =>
+        tradeFinanceLC.connect(importer).openLC(ib, ex, ab, amount, dl, terms);
+      const I = issuingBank.address;
+      const E = exporter.address;
+      const A = advisingBank.address;
+      const Z = ethers.ZeroAddress;
+
+      await expect(open(I, E, A, 0, deadline, encryptedTerms)).to.be.revertedWith("LC amount must be greater than zero");
+      await expect(open(I, E, A, LC_AMOUNT, (await time.latest()) - 100, encryptedTerms)).to.be.revertedWith(
+        "Deadline must be in the future"
+      );
+      await expect(open(Z, E, A, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith("Invalid issuing bank");
+      await expect(open(I, Z, A, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith("Invalid exporter");
+      await expect(open(I, E, Z, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith("Invalid advising bank");
+      await expect(open(I, E, A, LC_AMOUNT, deadline, "")).to.be.revertedWith("Encrypted terms required");
+      await expect(open(E, E, A, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith(
+        "Target is not an Issuing Bank"
+      );
+      await expect(open(I, A, A, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith("Target is not an Exporter");
+      await expect(open(I, E, I, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith(
+        "Target is not an Advising Bank"
+      );
+
+      await tradeFinanceLC.grantRole(EXPORTER_ROLE, importer.address);
+      await expect(open(I, importer.address, A, LC_AMOUNT, deadline, encryptedTerms)).to.be.revertedWith(
+        "Importer and Exporter must differ"
+      );
+    });
+
+    it("should prevent wrong issuing bank from approving an L/C assigned to another bank", async function () {
+      await tradeFinanceLC.grantRole(ISSUING_BANK_ROLE, unauthorizedUser.address);
+      const { id } = await openLC();
+      await expect(tradeFinanceLC.connect(unauthorizedUser).approveLC(id)).to.be.revertedWith(
+        "Caller is not assigned Issuing Bank for this LC"
+      );
+    });
+
+    it("should give clear errors when the Importer lacks allowance or balance", async function () {
+      const { id } = await openLC();
+      await stableToken.connect(importer).approve(lcAddress, 0);
+      await expect(tradeFinanceLC.connect(issuingBank).approveLC(id)).to.be.revertedWith(
+        "Importer allowance insufficient"
+      );
+
+      await stableToken.connect(importer).approve(lcAddress, ethers.MaxUint256);
+      await stableToken.connect(importer).transfer(unauthorizedUser.address, INITIAL_IMPORTER_BALANCE);
+      await expect(tradeFinanceLC.connect(issuingBank).approveLC(id)).to.be.revertedWith(
+        "Importer balance insufficient"
+      );
+    });
+
+    it("should not approve an L/C whose deadline has already passed", async function () {
+      const { id, deadline: dl } = await openLC(DAY);
+      await time.increaseTo(dl + 1);
+      await expect(tradeFinanceLC.connect(issuingBank).approveLC(id)).to.be.revertedWith("LC deadline has expired");
+    });
+
+    it("should prevent non-exporter and wrong exporter from submitting documents", async function () {
+      const { id } = await openAndIssue();
+      await expect(
+        tradeFinanceLC
+          .connect(unauthorizedUser)
+          .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI)
+      ).to.be.revertedWithCustomError(tradeFinanceLC, "AccessControlUnauthorizedAccount");
+
+      await tradeFinanceLC.grantRole(EXPORTER_ROLE, unauthorizedUser.address);
+      await expect(
+        tradeFinanceLC
+          .connect(unauthorizedUser)
+          .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI)
+      ).to.be.revertedWith("Caller is not assigned Exporter for this LC");
+    });
+
+    it("should enforce all 3 CIDs, all 3 hashes and the eBL URI", async function () {
+      const { id } = await openAndIssue();
+      const submit = (cids, hashes, uri = blTokenURI) =>
+        tradeFinanceLC.connect(exporter).submitDocuments(id, cids, hashes, LC_AMOUNT, uri);
+      const [c0, c1, c2] = sampleDocCIDs;
+      const [h0, h1, h2] = sampleDocHashes;
+      const Z = ethers.ZeroHash;
+
+      await expect(submit(["", c1, c2], sampleDocHashes)).to.be.revertedWith("Missing B/L CID");
+      await expect(submit([c0, "", c2], sampleDocHashes)).to.be.revertedWith("Missing Invoice CID");
+      await expect(submit([c0, c1, ""], sampleDocHashes)).to.be.revertedWith("Missing C/O CID");
+      await expect(submit(sampleDocCIDs, [Z, h1, h2])).to.be.revertedWith("Missing B/L hash");
+      await expect(submit(sampleDocCIDs, [h0, Z, h2])).to.be.revertedWith("Missing Invoice hash");
+      await expect(submit(sampleDocCIDs, [h0, h1, Z])).to.be.revertedWith("Missing C/O hash");
+      await expect(submit(sampleDocCIDs, sampleDocHashes, "")).to.be.revertedWith("Missing eBL metadata URI");
+    });
+
+    it("should prevent unauthorized callers from executing payment", async function () {
+      const { id } = await openIssueAndShip();
+      await expect(
+        tradeFinanceLC.connect(unauthorizedUser).executePayment(id, sampleDocHashes)
+      ).to.be.revertedWithCustomError(tradeFinanceLC, "AccessControlUnauthorizedAccount");
+    });
+
+    it("should prevent state skips (e.g. paying before shipment, cancelling a shipped L/C)", async function () {
+      const { id, deadline: dl } = await openAndIssue();
+      await expect(tradeFinanceLC.connect(advisingBank).executePayment(id, sampleDocHashes)).to.be.revertedWith(
+        "Invalid LC state for this action"
+      );
+      await expect(tradeFinanceLC.connect(importer).closeLC(id)).to.be.revertedWith("Invalid LC state for this action");
+
+      await tradeFinanceLC
+        .connect(exporter)
+        .submitDocuments(id, sampleDocCIDs, sampleDocHashes, LC_AMOUNT, blTokenURI);
+      await time.increaseTo(dl + 1);
+      await expect(tradeFinanceLC.connect(importer).cancelLC(id)).to.be.revertedWith("Invalid LC state for this action");
+    });
+
+    it("should revert view functions for non-existent L/Cs", async function () {
+      await expect(tradeFinanceLC.getLC(99)).to.be.revertedWith("LC does not exist");
+      await expect(tradeFinanceLC.getLCDocuments(99)).to.be.revertedWith("LC does not exist");
+      await expect(tradeFinanceLC.isParty(99, importer.address)).to.be.revertedWith("LC does not exist");
+      await expect(tradeFinanceLC.examinationDeadline(99)).to.be.revertedWith("LC does not exist");
+      await expect(tradeFinanceLC.connect(issuingBank).approveLC(99)).to.be.revertedWith("LC does not exist");
+    });
+  });
+
+  // ======================================================================
+  describe("7. Token & NFT Safety", function () {
+    it("should only accept eBL NFTs from the configured contract", async function () {
+      const other = await (await ethers.getContractFactory("BillOfLadingNFT")).deploy();
+      await expect(other.mintBL(lcAddress, "ipfs://x")).to.be.revertedWith("Unsupported NFT");
+    });
+
+    it("should not let a minter burn an eBL it does not hold", async function () {
+      const { id } = await openIssueAndShip();
+      await tradeFinanceLC.connect(advisingBank).executePayment(id, sampleDocHashes);
+      // admin grants itself MINTER_ROLE again and tries to burn the Importer's eBL
+      await blNFT.grantRole(MINTER_ROLE, admin.address);
+      await expect(blNFT.burnBL(1)).to.be.revertedWith("Caller does not hold this eBL");
+      expect(await blNFT.ownerOf(1)).to.equal(importer.address);
+    });
+
+    it("should restrict StableToken minting to MINTER_ROLE", async function () {
+      await expect(
+        stableToken.connect(unauthorizedUser).mint(unauthorizedUser.address, 1)
+      ).to.be.revertedWithCustomError(stableToken, "AccessControlUnauthorizedAccount");
+    });
+  });
 });
