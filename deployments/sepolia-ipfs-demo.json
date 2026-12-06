@@ -1,0 +1,155 @@
+{
+  "steps": [
+    {
+      "step": "Importer openLC",
+      "role": "importer",
+      "tx": "0xad979e0a97f17bae32dfdfcc323552aaff9545991238e6abebd82b0ff5a48b34",
+      "gasUsed": 1747627
+    },
+    {
+      "step": "IssuingBank approveLC #5",
+      "role": "issuing_bank",
+      "tx": "0x81e852d91a6e08826a8bb6aef55290f9cb376e4a31012487bad8e6ef81b9d959",
+      "gasUsed": 277092
+    },
+    {
+      "step": "Exporter submitDocuments #5 (wrong-port)",
+      "role": "exporter",
+      "tx": "0xec508f9b0826b2eb54afcd48ebe60150ba60490c80e302e1b02175d20c5422f7",
+      "gasUsed": 2397076
+    },
+    {
+      "step": "AdvisingBank reportDiscrepancy #5",
+      "role": "advising_bank",
+      "tx": "0x73992472650f97f19c152631ec9d4e085ca74bbcd77dd1796dda66470ed8d85f",
+      "gasUsed": 658613
+    },
+    {
+      "step": "Exporter submitDocuments #5",
+      "role": "exporter",
+      "tx": "0x6bd8ef1b5315b591c1a0ecc5faaccf4680b8da72207554141aab223f64a47844",
+      "gasUsed": 2397076
+    },
+    {
+      "step": "AdvisingBank executePayment #5",
+      "role": "advising_bank",
+      "tx": "0xf5dbf1cbcc786d50ba85a07f924230d2ff425a7821ab9b7b5f22c05c4309edb8",
+      "gasUsed": 117480
+    },
+    {
+      "step": "Importer closeLC #5",
+      "role": "importer",
+      "tx": "0x78081652f2f09b5589c6cfbe97c9b20432fe3c911d654f60c13f912bf6960ebe",
+      "gasUsed": 33711
+    }
+  ],
+  "ipfs": {
+    "terms": "https://gateway.pinata.cloud/ipfs/bafkreigttngexrt7ly6fdaggtzsl4zpyiqcliqkpj4q2u3edcalr3jgcvu",
+    "BL": "https://gateway.pinata.cloud/ipfs/bafkreibecgb7p5iqmojr22qnouhdsmtku3pfzcutvzncn5obpqtqom7c3a",
+    "INVOICE": "https://gateway.pinata.cloud/ipfs/bafkreigrvbmrfbsogpqw3vhzefk6ndldana5blhi7iukni3f4nwsf2q2wm",
+    "CO": "https://gateway.pinata.cloud/ipfs/bafkreicvjzgtdr47qcdjulessr27gu4llihpeqkknws466bevt7iv57pw4",
+    "manifest": "https://gateway.pinata.cloud/ipfs/bafkreiedr7oufsflknlfzuuq7f6qzbnaumgfrkdpruyccpx3ygvtug6l6i",
+    "ebl_metadata": "https://gateway.pinata.cloud/ipfs/bafkreihoh3mi6oy3c2g4xo4fb3wo3ao2qo22vmononeyaf22b3v6sq6xhy"
+  },
+  "access_log": [
+    {
+      "time": 1795226305,
+      "address": "0x0C752cc98ABdea85A5eE4904eF8284b2904Fe483",
+      "lc_id": 5,
+      "resource": "terms",
+      "allowed": true,
+      "reason": "party=issuing_bank"
+    },
+    {
+      "time": 1795226329,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:BL",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226334,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:INVOICE",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226341,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:CO",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226348,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "terms",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226391,
+      "address": "0x6f5CD367395078837FED4f7784Bc5EFc41AB9b05",
+      "lc_id": 5,
+      "resource": "doc:INVOICE",
+      "allowed": false,
+      "reason": "Địa chỉ không phải một bên của L/C này"
+    },
+    {
+      "time": 1795226391,
+      "address": "0x63325706D2220a54F07B504D8B959388194DfEAa",
+      "lc_id": 5,
+      "resource": "doc:BL",
+      "allowed": false,
+      "reason": "Chữ ký không khớp địa chỉ yêu cầu"
+    },
+    {
+      "time": 1795226391,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:BL",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226399,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:INVOICE",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226412,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "doc:CO",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    },
+    {
+      "time": 1795226417,
+      "address": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "lc_id": 5,
+      "resource": "terms",
+      "allowed": true,
+      "reason": "party=advising_bank"
+    }
+  ],
+  "lc_id": 5,
+  "terms_uri": "ipfs://bafkreigttngexrt7ly6fdaggtzsl4zpyiqcliqkpj4q2u3edcalr3jgcvu",
+  "discrepancy": [
+    "Cảng xếp hàng trên B/L không khớp điều khoản (Cat Lai, Ho Chi Minh City)"
+  ],
+  "ebl": {
+    "tokenId": 5,
+    "owner": "0x63325706D2220a54F07B504D8B959388194DfEAa",
+    "tokenURI": "ipfs://bafkreihoh3mi6oy3c2g4xo4fb3wo3ao2qo22vmononeyaf22b3v6sq6xhy"
+  },
+  "ranAt": "2026-11-21T02:00:37Z"
+}
