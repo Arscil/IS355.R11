@@ -1,0 +1,75 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployedAt": "2026-11-15T09:41:01.227Z",
+  "startBlock": 12139380,
+  "contracts": {
+    "StableToken": "0xc4C45A56574E7F79Ac23D9f228ABd44f8a2157d6",
+    "BillOfLadingNFT": "0x5CB2D706D1B9CDA825fe946b381523b624D470af",
+    "TradeFinanceLC": "0xf7B1a5713a0Fe932EA76E34fd1A621257C798467"
+  },
+  "accounts": {
+    "admin": "0x6f5CD367395078837FED4f7784Bc5EFc41AB9b05",
+    "importer": "0x63325706D2220a54F07B504D8B959388194DfEAa",
+    "issuingBank": "0x0C752cc98ABdea85A5eE4904eF8284b2904Fe483",
+    "exporter": "0xF017DEfc28A98d327cdCA263A5b41946d16e5619",
+    "advisingBank": "0x8bb1177c59e576F7c9F1620D2cff59A07547ed18"
+  },
+  "transactions": [
+    {
+      "step": "deploy StableToken",
+      "txHash": "0x7a51986083f0cab908f1ab5bc0ada3ffe77fb920e0cceb544260abea0df5860c",
+      "gasUsed": "5071192"
+    },
+    {
+      "step": "deploy BillOfLadingNFT",
+      "txHash": "0xb544d4846896a25194846b1d35123e8c8c82d2fc2697d91cf9060d5cfe87c77a",
+      "gasUsed": "9764448"
+    },
+    {
+      "step": "deploy TradeFinanceLC",
+      "txHash": "0x230253414863e7059a7e074da5785333bc129ddf7c7233f6e3314362bc5a2a26",
+      "gasUsed": "22221494"
+    },
+    {
+      "step": "NFT: grant MINTER_ROLE -> TradeFinanceLC",
+      "txHash": "0xe3b8101f181efcef5a1ede59136e43d6be8e51ed8f264350d8f8ccd744d10792",
+      "gasUsed": "133511"
+    },
+    {
+      "step": "NFT: revoke MINTER_ROLE of deployer",
+      "txHash": "0xecf3e6e4d324bfa061658eddc3c1e6823ba31bf52ff529410eac3c0d4e62581b",
+      "gasUsed": "28475"
+    },
+    {
+      "step": "grant IMPORTER_ROLE -> 0x63325706D2220a54F07B504D8B959388194DfEAa",
+      "txHash": "0x0c3ef08b67d749b3011e865a8b23008f8566d7a933e2c697735be42a574f5244",
+      "gasUsed": "133506"
+    },
+    {
+      "step": "grant ISSUING_BANK_ROLE -> 0x0C752cc98ABdea85A5eE4904eF8284b2904Fe483",
+      "txHash": "0xee0be86fb2e5028623c6b05e4ce3c5a8be09a478eb422789f3b0a6c721bf7ba6",
+      "gasUsed": "133506"
+    },
+    {
+      "step": "grant EXPORTER_ROLE -> 0xF017DEfc28A98d327cdCA263A5b41946d16e5619",
+      "txHash": "0x2925fccb9c74ef42c17eb6977ae15934a324b2011186518710605df27012053d",
+      "gasUsed": "133506"
+    },
+    {
+      "step": "grant ADVISING_BANK_ROLE -> 0x8bb1177c59e576F7c9F1620D2cff59A07547ed18",
+      "txHash": "0x6a61cee3a1b9cf181f2e22486229fe5eae553b9f6dd286c03edf9ddce3d2ebb3",
+      "gasUsed": "133506"
+    },
+    {
+      "step": "mint 1000000.0 TFUSD -> Importer",
+      "txHash": "0x238484cc53c35ec72f7e5ee88e4e928d86863a241cbc604189fdc63eac4b769e",
+      "gasUsed": "240875"
+    },
+    {
+      "step": "Importer approve TradeFinanceLC (MaxUint256)",
+      "txHash": "0xc81cc8d8ec70321df36b35aac5f9210c284fa87b218572449876147978ca0ef2",
+      "gasUsed": "128629"
+    }
+  ]
+}
