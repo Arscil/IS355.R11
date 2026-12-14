@@ -1,0 +1,10 @@
+{
+  "_huong_dan": "Sao chép tệp này thành users.seed.json, đặt mật khẩu (>= 8 ký tự) rồi chạy: python -m dapp.auth init. Trường wallet là khe ví trong .env: admin | importer | issuing_bank | exporter | advising_bank. Vai trò KHÔNG khai ở đây: app đọc role từ contract.",
+  "accounts": [
+    {"username": "importer", "display_name": "EU Coffee Trading BV", "wallet": "importer", "password": "DOI_MAT_KHAU_1"},
+    {"username": "issuingbank", "display_name": "Ngân hàng phát hành", "wallet": "issuing_bank", "password": "DOI_MAT_KHAU_2"},
+    {"username": "exporter", "display_name": "Dalat Coffee Export JSC", "wallet": "exporter", "password": "DOI_MAT_KHAU_3"},
+    {"username": "advisingbank", "display_name": "Ngân hàng thông báo", "wallet": "advising_bank", "password": "DOI_MAT_KHAU_4"},
+    {"username": "khach", "display_name": "Tài khoản ngoài cuộc", "wallet": "admin", "password": "DOI_MAT_KHAU_5"}
+  ]
+}

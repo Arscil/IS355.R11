@@ -3,7 +3,9 @@ DApp Streamlit – Hệ thống tài trợ thương mại phi tập trung (L/C).
 
     streamlit run app.py
 
-Mỗi vai trò dùng ví riêng (private key trong .env) và cặp khóa RSA riêng (thư mục keys/).
+Người dùng phải ĐĂNG NHẬP (tài khoản trong users.json, mật khẩu băm PBKDF2). Mỗi tài khoản gắn một ví;
+app đọc role của ví đó TỪ CONTRACT (hasRole) rồi mới mở chức năng tương ứng – giao diện không tự gán vai trò.
+Mỗi ví có private key trong .env, mỗi vai trò có cặp khóa RSA riêng (thư mục keys/).
 Mọi giao dịch được giả lập trước khi gửi: nếu contract sẽ từ chối, app báo lỗi mà không gửi giao dịch.
 """
 
@@ -21,6 +23,7 @@ from web3 import Web3
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
+from dapp.auth import AuthError, LoginThrottle, UserStore, login, onchain_roles, session_expired  # noqa: E402
 from dapp.chain import Chain, LCState, TxError  # noqa: E402
 import json  # noqa: E402
 
@@ -43,8 +46,8 @@ ROLES = {
     "issuing_bank": "Issuing Bank – NH phát hành",
     "exporter": "Exporter – người bán",
     "advising_bank": "Advising Bank – NH thông báo",
-    "admin": "Người ngoài (ví Admin)",
 }
+NO_ROLE = "Tài khoản không có vai trò nghiệp vụ"
 STATE_VI = {
     LCState.Created: "Chờ duyệt",
     LCState.Issued: "Đã phát hành",
@@ -69,10 +72,10 @@ def services():
     ipfs = PinataIPFS(cache_dir=ROOT / ".ipfs_cache")
     keys = KeyStore(ROOT / "keys")
     gw = AccessGateway(chain, ipfs)
-    return chain, ipfs, keys, gw
+    return chain, ipfs, keys, gw, UserStore(ROOT / "users.json"), LoginThrottle()
 
 
-chain, ipfs, keys, gw = services()
+chain, ipfs, keys, gw, users, throttle = services()
 
 
 def bump():
@@ -87,6 +90,12 @@ def cached_lc(lc_id: int, v: int):
 @st.cache_data(ttl=30, show_spinner=False)
 def cached_lcs_of(address: str, v: int):
     return chain.lcs_of(address)
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def cached_roles(address: str, v: int):
+    """Role nghiệp vụ ví đang giữ trên contract – quyết định giao diện được mở chức năng nào."""
+    return onchain_roles(chain, address)
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -137,9 +146,12 @@ def show_flash():
 
 def run_tx(label: str, role: str, fn) -> bool:
     """Giả lập → ký → gửi → chờ xác nhận. Không gửi nếu contract sẽ từ chối."""
+    if role not in my_roles:  # chặn ở app; contract vẫn kiểm tra lại bằng onlyRole
+        st.error(f"⛔ Tài khoản **{user.username}** không giữ role `{role}` trên contract nên không được **{label}**.")
+        return False
     try:
         with st.spinner(f"{label}: đang giả lập, ký và gửi giao dịch…"):
-            res = chain.send(role, fn)
+            res = chain.send(user.wallet, fn)
     except TxError as exc:
         st.error(f"Contract từ chối **{label}**: `{exc}`. Giao dịch chưa được gửi nên không tốn phí.")
         return False
@@ -148,8 +160,9 @@ def run_tx(label: str, role: str, fn) -> bool:
     return True
 
 
-def signer(role: str):
-    acct = chain.account(role)
+def signer(role: str | None = None):
+    """Ký bằng ví của tài khoản đang đăng nhập (tham số role chỉ để tương thích lời gọi cũ)."""
+    acct = chain.account(user.wallet)
     return acct.address, (lambda msg: sign_challenge(msg, acct.key))
 
 
@@ -209,13 +222,55 @@ def pick(lcs: list, key: str, label="Chọn L/C"):
     return opts[st.selectbox(label, list(opts), key=key)]
 
 
+# =========================================================================== đăng nhập
+def logout(msg: str | None = None):
+    for k in list(st.session_state.keys()):
+        del st.session_state[k]
+    if msg:
+        st.session_state["login_msg"] = msg
+    st.rerun()
+
+
+def login_page():
+    st.title("🚢 Trade Finance L/C")
+    st.subheader("Đăng nhập")
+    if not users.exists():
+        st.error("Chưa có tệp tài khoản `users.json`. Tạo bằng lệnh: `python -m dapp.auth init` "
+                 "(đọc tài khoản mẫu từ `users.seed.json`).")
+        st.stop()
+    if msg := st.session_state.pop("login_msg", None):
+        st.info(msg)
+    left, _ = st.columns([1, 1.4])
+    with left, st.form("login"):
+        username = st.text_input("Tên đăng nhập")
+        password = st.text_input("Mật khẩu", type="password")
+        submitted = st.form_submit_button("Đăng nhập", type="primary", use_container_width=True)
+    if submitted:
+        try:
+            st.session_state["user"] = login(users, throttle, username, password)
+            st.session_state["last_seen"] = time.time()
+            st.rerun()
+        except AuthError as exc:
+            st.error(f"⛔ {exc}")
+    st.caption("Sau khi đăng nhập, quyền của tài khoản được đọc từ hợp đồng thông minh (`hasRole`), "
+               "không do giao diện tự gán.")
+    st.stop()
+
+
+user = st.session_state.get("user")
+if user is None:
+    login_page()
+if session_expired(st.session_state.get("last_seen", 0), time.time()):
+    logout("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
+st.session_state["last_seen"] = time.time()
+
+me = chain.account(user.wallet).address
+my_roles = cached_roles(me, V())
+
 # =========================================================================== sidebar
 with st.sidebar:
     st.title("🚢 Trade Finance L/C")
-    qp_role = st.query_params.get("role")
-    role = st.radio("Đăng nhập với vai trò", list(ROLES), format_func=ROLES.get, key="role",
-                    index=list(ROLES).index(qp_role) if qp_role in ROLES else 0)
-    me = chain.account(role).address
+    st.markdown(f"👤 **{user.display_name}**  \n`{user.username}`")
     st.markdown(f"**Ví:** {addr_link(me)}")
     try:
         st.markdown(
@@ -224,9 +279,15 @@ with st.sidebar:
         )
     except Exception as exc:  # RPC chập chờn
         st.caption(f"Không đọc được số dư: {exc}")
-    if role != "admin":
-        ok = chain.has_role(role, me)
-        st.markdown(f"**Role on-chain:** {'✅ có' if ok else '❌ không'}")
+    if my_roles:
+        st.markdown("**Role on-chain:** " + ", ".join(f"✅ {ROLES[r].split(' – ')[0]}" for r in my_roles))
+    else:
+        st.markdown("**Role on-chain:** ❌ không có")
+    # Một ví có thể giữ nhiều role: chỉ được chọn trong các role contract đã cấp.
+    role = st.selectbox("Làm việc với vai trò", my_roles, format_func=ROLES.get) if len(my_roles) > 1 \
+        else (my_roles[0] if my_roles else None)
+    if st.button("🚪 Đăng xuất", use_container_width=True):
+        logout("Đã đăng xuất.")
     st.divider()
     st.caption(f"Mạng: **{chain.network}** (chainId {chain.chain_id})")
     st.caption("Contract: " + addr_link(chain.lc.address))
@@ -237,11 +298,11 @@ with st.sidebar:
         st.rerun()
 
 show_flash()
-st.header(ROLES[role])
+st.header(ROLES.get(role, NO_ROLE))
 
 tab_ops, tab_detail, tab_rbac = st.tabs(["📋 Nghiệp vụ", "🔎 Chi tiết & lịch sử L/C", "🔐 Phân quyền IPFS"])
 
-my_ids = cached_lcs_of(me, V()) if role != "admin" else []
+my_ids = cached_lcs_of(me, V()) if role else []
 
 
 # =========================================================================== tab nghiệp vụ
@@ -442,9 +503,10 @@ def ops_advising():
 
 
 with tab_ops:
-    if role == "admin":
-        st.info("Ví này không giữ vai trò nghiệp vụ nào. Dùng tab **Phân quyền IPFS** để thử truy cập dữ liệu "
-                "của một L/C và thấy bị từ chối, hoặc tab **Chi tiết** để xem dữ liệu công khai trên chain.")
+    if role is None:
+        st.info("Ví của tài khoản này không giữ role nghiệp vụ nào trên contract nên không có chức năng nào được mở. "
+                "Dùng tab **Phân quyền IPFS** để thử truy cập dữ liệu của một L/C và thấy bị từ chối, "
+                "hoặc tab **Chi tiết** để xem dữ liệu công khai trên chain.")
     else:
         {"importer": ops_importer, "issuing_bank": ops_issuing,
          "exporter": ops_exporter, "advising_bank": ops_advising}[role]()
@@ -524,7 +586,7 @@ with tab_detail:
 # =========================================================================== tab RBAC
 with tab_rbac:
     st.markdown(
-        "Thử đọc dữ liệu của một L/C trên IPFS **với ví hiện tại**. Cổng truy cập yêu cầu ký thông điệp bằng ví, "
+        "Thử đọc dữ liệu của một L/C trên IPFS **với ví của tài khoản đang đăng nhập**. Cổng truy cập yêu cầu ký thông điệp bằng ví, "
         "kiểm tra on-chain rằng ví là **một bên của L/C** và **đang giữ đúng role**, rồi mới trả bản mã; "
         "bản mã chỉ giải được bằng khóa RSA của các bên được phép."
     )
@@ -533,7 +595,7 @@ with tab_rbac:
     rid = int(c1.number_input("L/C", min_value=1, max_value=max(total, 1), value=max(total, 1), key="rb_lc"))
     res_key = c2.selectbox("Tài nguyên", list(POLICY), format_func=RESOURCE_VI.get)
     if st.button("Yêu cầu truy cập", type="primary"):
-        addr, sign = signer(role)
+        addr, sign = signer()
         try:
             grant, env = gw.request(rid, res_key, addr, sign)
             st.success(f"✅ Được phép – vai trò **{grant.party}**, CID lấy từ chain: `{grant.cid}`")

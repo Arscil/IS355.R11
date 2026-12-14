@@ -15,5 +15,8 @@ deployments/hardhat-demo.json
 
 # Khóa RSA: private key không bao giờ commit
 keys/*_private.pem
+# Tài khoản đăng nhập: mật khẩu demo và bản băm không commit (chỉ commit users.seed.example.json)
+users.json
+users.seed.json
 .pytest_cache/
 .ipfs_cache/
